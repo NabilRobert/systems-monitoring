@@ -1,8 +1,9 @@
 # Lint, type-check and test on every push to main and every pull request.
-# `check` needs nothing but Python. `e2e` runs the rule unit tests (Vector,
-# vmalert) and the production compose file in Docker, with a stand-in for
-# Telegram's API and a stand-in app to probe: no secrets, no network beyond
-# pulling the pinned images.
+# `check` needs nothing but Python, plus gitleaks for secrets in every
+# commit. `e2e` runs the rule unit tests (Vector, vmalert) and the
+# production compose file in Docker, with a stand-in for Telegram's API
+# and a stand-in app to probe: no secrets, no network beyond pulling the
+# pinned images.
 name: CI
 
 on:
@@ -17,8 +18,13 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      GITLEAKS_VERSION: "8.30.1"
     steps:
       - uses: actions/checkout@v4
+        with:
+          # gitleaks scans every commit, not only the last one.
+          fetch-depth: 0
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.14"
@@ -27,6 +33,16 @@ jobs:
       - run: uv run --frozen ruff format --check .
       - run: uv run --frozen pyright
       - run: uv run --frozen pytest
+      # Copied from financed-the-tracker's CI (its origin/main, 2026-11-26).
+      - name: Install gitleaks, checked against its published checksum
+        run: |
+          base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          archive="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfLO "${base}/${archive}"
+          curl -sSfL "${base}/gitleaks_${GITLEAKS_VERSION}_checksums.txt" | grep " ${archive}$" | sha256sum -c -
+          tar -xzf "${archive}" gitleaks
+          sudo install gitleaks /usr/local/bin/gitleaks
+      - run: gitleaks git --no-banner --redact .
 
   e2e:
     runs-on: ubuntu-latest
