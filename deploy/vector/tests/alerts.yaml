@@ -60,6 +60,33 @@ tests:
               assert_eq!(.labels.severity, "page")
               assert_eq!(.annotations.summary, "sudo: arthur ran as root: /usr/bin/id")
 
+  - name: a sudo line that repeats sudo's field names carries a warning
+    inputs:
+      - insert_at: parse
+        type: log
+        log_fields:
+          message: "2026-12-16T10:00:00+07:00 web-1 sudo:   mallory : TTY=pts/0 ; PWD=/tmp/x ; USER=nobody ; USER=root ; COMMAND=/bin/sh"
+    outputs:
+      - extract_from: event_alerts
+        conditions:
+          - type: vrl
+            source: |
+              assert_eq!(.labels.severity, "page")
+              assert!(ends_with(string!(.annotations.summary), "read it in full in the auth log"))
+
+  - name: an ordinary sudo line carries no warning
+    inputs:
+      - insert_at: parse
+        type: log
+        log_fields:
+          message: "2026-12-16T10:00:00+07:00 web-1 sudo:   arthur : TTY=pts/0 ; PWD=/home/arthur ; USER=root ; COMMAND=/usr/bin/id"
+    outputs:
+      - extract_from: event_alerts
+        conditions:
+          - type: vrl
+            source: |
+              assert_eq!(.annotations.summary, "sudo: arthur ran as root: /usr/bin/id")
+
   - name: a long sudo command is cut to 200 characters
     inputs:
       - insert_at: event_alerts

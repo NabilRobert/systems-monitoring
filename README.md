@@ -22,7 +22,7 @@ already do each job, plus the tests that prove it.
 
 **Result:** the whole always-on stack runs within **368 MB** of memory
 caps. An app that stops is reported in under 4 minutes, and the rules are
-covered by 91 unit tests and 17 end-to-end tests against the production
+covered by 94 unit tests and 17 end-to-end tests against the production
 Compose file ([tests and measurements](docs/testing.md)).
 
 ## Run it
