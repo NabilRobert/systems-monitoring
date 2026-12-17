@@ -76,8 +76,11 @@ transforms:
           # sudo leaves TTY= out when it runs without a terminal (scripts,
           # `ssh host 'sudo …'`, agents), so the field is optional: those
           # commands must alert too. A refusal reason never contains "=",
-          # which keeps "TTY=pts/0" from being read as one.
-          sudo, err = parse_regex(msg, r'^sudo\s+(?P<user>\S+) : (?:(?P<reason>[^;=]*?) ; )?(?:TTY=\S+ ; )?PWD=.*? ; USER=(?P<run_as>\S+) ;(?: [A-Z]+=.*? ;)* COMMAND=(?P<command>.*)$')
+          # which keeps "TTY=pts/0" from being read as one. The fields
+          # between USER and COMMAND are matched lazily, so COMMAND is the
+          # first one: a command whose own text repeats "; COMMAND=" is
+          # shown whole, not replaced by the fake part (2026-12-16).
+          sudo, err = parse_regex(msg, r'^sudo\s+(?P<user>\S+) : (?:(?P<reason>[^;=]*?) ; )?(?:TTY=\S+ ; )?PWD=.*? ; USER=(?P<run_as>\S+) ;(?: [A-Z]+=.*? ;)*? COMMAND=(?P<command>.*)$')
           if err != null { abort }
           kind = if sudo.reason == null || sudo.reason == "" { "sudo" } else { "sudo_refused" }
           . = merge({"kind": kind, "line": line, "timestamp": received}, sudo)
@@ -131,6 +134,13 @@ transforms:
         labels.severity = "page"
         summary = "sudo refused for " + string!(.user) + " (" + string!(.reason) + "): " + command
         runbook = "sudo-auth-failure"
+      }
+      # A folder name or command can contain sudo's own field names, and
+      # then the line can't be split for certain. Say so rather than trust it.
+      line_text = string(.line) ?? ""
+      repeats_fields = length(split(line_text, " ; USER=")) > 2 || length(split(line_text, " ; COMMAND=")) > 2
+      if .kind != "login" && repeats_fields {
+        summary = summary + " ⚠ sudo's field names repeat in this line: read it in full in the auth log"
       }
       . = {
         "labels": labels,

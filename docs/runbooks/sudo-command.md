@@ -1,7 +1,10 @@
 # SudoCommand
 
 **Means:** a user ran a command with `sudo`. The message gives the user,
-who it ran as, and the command (cut at 200 characters).
+who it ran as, and the command (cut at 200 characters). A message ending
+in ⚠ means the folder or command contains sudo's own field names
+(`; USER=`, `; COMMAND=`), so who-ran-what can't be read off the line
+for certain: read the full line in the auth log (step 2 below).
 
 ## Is it expected?
 

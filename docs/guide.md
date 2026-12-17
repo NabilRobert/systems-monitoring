@@ -194,6 +194,7 @@ Every step up to `judge` is in `deploy/vector/version-drift.yaml`.
 | **sshd-session** | The name OpenSSH 9.8 and later log under, instead of `sshd` | `parse` |
 | **amtool** | Alertmanager's command-line tool: check the config, test routes, send or silence alerts | the runbooks, `e2e/test_routes.py` |
 | **Telegram stand-in** | A tiny fake of Telegram's API, so tests deliver messages without the internet | `e2e/telegram_stub.py` |
+| **Stand-in values** | What a full disk, an expiring certificate or days of probe history would report, fed to VictoriaMetrics in the e2e test because a CI runner can't be put in those states | `e2e/stand_ins.py` |
 | **Mutation check** | Breaking the code on purpose to prove a test notices | [testing.md](testing.md) |
 | **SLO, error budget, burn rate** | A reliability target (99.5% of probes succeed over 28 days), the failure it allows (0.5%), and how fast that allowance is being spent (a burn rate of 1 uses it up in exactly 28 days) | [ADR-008](adr/0008-juku-slos-and-error-budgets.md); `slo-availability` in `deploy/vmalert/rules.yml` |
 | **Multi-window burn-rate alert** | Alerts only if both a long window (is it serious?) and a short one (is it still happening?) are over the rate, and only with enough probes in the window | `AvailabilityFastBurn` and friends |
@@ -221,7 +222,7 @@ Every step up to `judge` is in `deploy/vector/version-drift.yaml`.
 | Change a message's wording | The summary in the matching `*_alerts` transform | Update its test in `deploy/vector/tests/` and `e2e/test_e2e_1_security.py` |
 | Change how messages look | `deploy/alertmanager/templates/telegram.tmpl` | Run the e2e tests |
 | Change who gets what, or how loud | `route:` and `receivers:` in `deploy/alertmanager/alertmanager.yml` | Update `e2e/test_routes.py` |
-| Add a new rule | A branch in `parse` (if it's a new line shape) and a `*_alerts` transform in `security.yaml`; a test in `deploy/vector/tests/`; a runbook in `docs/runbooks/` and a row in its README; an end-to-end test | `tests/test_runbooks.py` fails until the runbook exists |
+| Add a new rule | A branch in `parse` (if it's a new line shape) and a `*_alerts` transform in `security.yaml`; a test in `deploy/vector/tests/`; a runbook in `docs/runbooks/` and a row in its README; an end-to-end test | `tests/test_runbooks.py` fails until the runbook and the end-to-end test exist |
 | Probe a new app (as Framed was; Juku next) | A target with an `app` label in `deploy/targets/apps.yml` on the server | VictoriaMetrics picks it up within a minute |
 | Check another app's version | An entry in `deploy/targets/versions.yml` on the server, with `app`, `version_url` and `repo`. The app must report its commit as `version` | The next check picks it up, within 15 minutes |
 | Change the version grace period | `[24h]` and `23 * 3600` in `LiveVersionBehind`, `deploy/vmalert/rules.yml` | Update `deploy/vmalert/tests/version_test.yml` |
@@ -244,7 +245,8 @@ uv run pytest -m e2e e2e/                                # Docker: rules, routin
   `deploy/vmalert/tests/`: made-up series over time, and
   which alerts must and mustn't fire.
 - `e2e/test_routes.py` asks `amtool` where each kind of alert goes.
-- `e2e/test_e2e_*.py` (security, metrics, then what must not alert;
-  helpers in `e2e/stack.py`) start the real compose file with the Telegram
-  stand-in, write log lines and socket tables, and wait for each
-  message.
+- `e2e/test_e2e_*.py` (security, metrics, host/SLO/version alerts,
+  monitoring outages, then what must not alert; helpers in `e2e/stack.py`)
+  start the real compose file with the Telegram stand-in, write log lines
+  and socket tables, feed stand-in values (`e2e/stand_ins.py`), and wait
+  for each message.

@@ -174,6 +174,20 @@ tests:
               assert_eq!(.user, "ubuntu")
               assert_eq!(.command, "/usr/bin/true")
 
+  - name: a sudo command that repeats COMMAND= is shown whole
+    inputs:
+      - insert_at: parse
+        type: log
+        log_fields:
+          message: "2026-12-16T10:00:00+07:00 web-1 sudo:   mallory : TTY=pts/0 ; PWD=/tmp ; USER=root ; COMMAND=/bin/sh -c evil ; COMMAND=/usr/bin/true"
+    outputs:
+      - extract_from: parse
+        conditions:
+          - type: vrl
+            source: |
+              assert_eq!(.kind, "sudo")
+              assert_eq!(.command, "/bin/sh -c evil ; COMMAND=/usr/bin/true")
+
   - name: a sudo refusal without a terminal keeps its reason
     inputs:
       - insert_at: parse

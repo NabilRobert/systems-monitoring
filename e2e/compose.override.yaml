@@ -6,7 +6,10 @@
 # - Vector reads a synthetic log and a synthetic socket table instead
 #   of the host's (the host metrics are the real ones from Docker's VM);
 # - blackbox probes a stand-in app (`demo-app`) instead of the real ones;
-# - the version check reads that app, which also plays GitHub.
+# - the version check reads that app, which also plays GitHub;
+# - VictoriaMetrics also scrapes `stand-in-exporter`, and vmalert reads a
+#   copy of the rules with LiveVersionUnknown's 6-hour wait cut
+#   (both written by e2e/stand_ins.py, which says why).
 # Paths are relative to deploy/, the first compose file's directory.
 name: systems-monitoring-e2e
 
@@ -72,9 +75,28 @@ services:
       interval: 2s
       retries: 15
 
+  # Serves stand-in values (e2e/out/stand-in/metrics) for conditions the
+  # runner can't be put in, and is the tests' HTTP client inside the network.
+  stand-in-exporter:
+    image: python:3.14.10-slim@sha256:3cabfd7d7aaf394e6040e79fa1eec6ca1c52b74ed9188650472695d9a9326999
+    command: ["python", "-m", "http.server", "8080", "--directory", "/srv"]
+    volumes:
+      - ../e2e/out/stand-in:/srv:ro
+    read_only: true
+    cap_drop: [ALL]
+    mem_limit: 64m
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8080/metrics')"]
+      interval: 2s
+      retries: 15
+
+  vmalert:
+    volumes: !override
+      - ../e2e/out/rules.yml:/etc/vmalert/rules.yml:ro
+
   victoriametrics:
     ports: !reset []
     volumes: !override
-      - ./victoriametrics/scrape.yml:/etc/victoriametrics/scrape.yml:ro
+      - ../e2e/out/scrape.yml:/etc/victoriametrics/scrape.yml:ro
       - ../e2e/targets:/etc/victoriametrics/targets:ro
       - victoriametrics-data:/victoria-metrics-data

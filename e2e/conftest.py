@@ -1,12 +1,30 @@
 """The one stack all the end-to-end tests share (started once per session)."""
 
 import shutil
+import time
 from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 
-from e2e.stack import CHAT_ID, OUT, ROOT, TCP_BASE, compose, line, messages, write_atomic
+from e2e.stack import (
+    CHAT_ID,
+    OUT,
+    ROOT,
+    TCP_BASE,
+    compose,
+    import_samples,
+    line,
+    messages,
+    write_atomic,
+)
+from e2e.stand_ins import (
+    slo_history,
+    version_history,
+    write_current_values,
+    write_e2e_rules,
+    write_e2e_scrape_config,
+)
 
 
 def _prepare_inputs() -> None:
@@ -26,6 +44,9 @@ def _prepare_inputs() -> None:
             "api_url: https://api.telegram.org", "api_url: http://telegram-stub:8080"
         )
     )
+    write_e2e_scrape_config()
+    write_e2e_rules()
+    write_current_values()
     write_atomic(OUT / "net" / "tcp", TCP_BASE)
     # A line already in the log before the detector starts: must never alert.
     (OUT / "log" / "auth.log").write_text(
@@ -38,6 +59,9 @@ def stack() -> Iterator[Path]:
     _prepare_inputs()
     compose("up", "-d", "--build", "--wait")
     try:
+        # Imported at once, so their alerts fire while the other tests run.
+        now = time.time()
+        import_samples(slo_history(now) + version_history(now))
         yield OUT
     finally:
         if not messages():

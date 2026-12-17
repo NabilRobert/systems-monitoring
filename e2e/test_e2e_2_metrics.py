@@ -13,7 +13,8 @@ pytestmark = pytest.mark.e2e
 
 def test_host_metrics_from_vector_reach_victoriametrics(stack: Path):
     assert wait_for_metric("host_load1")
-    assert wait_for_metric('host_filesystem_used_ratio{mountpoint="/"}')
+    # Not the stand-in's full disk (e2e/stand_ins.py): Vector's own.
+    assert wait_for_metric('host_filesystem_used_ratio{mountpoint="/",job!="stand-in"}')
     assert wait_for_metric("host_memory_oom_kill_events_total")
     # Vector only reaches the containers if their parent cgroup is included.
     assert wait_for_metric('host_cgroup_memory_current_bytes{cgroup=~"system.slice/docker-.+"}')
