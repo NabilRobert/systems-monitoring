@@ -14,8 +14,10 @@ pytestmark = pytest.mark.e2e
 def test_old_lines_and_allowed_ports_never_alert(stack: Path):
     all_text = "\n".join(text_of(m) for m in messages())
     assert "oldsession" not in all_text
-    assert ":22" not in all_text
-    assert "5432" not in all_text
+    # Ports as the alert writes them ("TCP port 0.0.0.0:8080"), never a bare
+    # ":22": every message carries a clock time, and "14:22" contains it.
+    assert "TCP port 0.0.0.0:22" not in all_text
+    assert "127.0.0.1:5432" not in all_text
 
 
 def test_nothing_else_alerted(stack: Path):
