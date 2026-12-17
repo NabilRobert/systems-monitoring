@@ -42,11 +42,11 @@ TCP_NEW_PORT = TCP_BASE + (
 )
 
 
-def compose(*args: str, check: bool = True) -> str:
+def compose(*args: str, check: bool = True, stdin: str | None = None) -> str:
     """Run `docker compose` on the test stack; returns its standard output."""
     result = subprocess.run(
         ["docker", "compose", *COMPOSE_FILES, *args],
-        check=False, cwd=ROOT, env=COMPOSE_ENV, capture_output=True, text=True,
+        check=False, cwd=ROOT, env=COMPOSE_ENV, capture_output=True, text=True, input=stdin,
     )  # fmt: skip
     if check and result.returncode != 0:
         raise AssertionError(f"docker compose {' '.join(args)} failed:\n{result.stderr}")
@@ -95,13 +95,18 @@ def wait_for(predicate_text: str, timeout: float = 90.0) -> dict[str, object]:
     raise AssertionError(f"no message containing {predicate_text!r} in {timeout} s. Seen:\n{seen}")
 
 
-def check(message: dict[str, object], written_at: float, silent: bool) -> None:
-    """The message went to the right chat, as HTML, buzzing or not, within 60 s."""
+def check_delivery(message: dict[str, object], silent: bool) -> None:
+    """The message went to the right chat, as HTML, buzzing or not."""
     body = message["body"]
     assert isinstance(body, dict)
     assert str(body["chat_id"]) == str(CHAT_ID)  # pyright: ignore[reportUnknownArgumentType]
     assert body["parse_mode"] == "HTML"
     assert bool(body.get("disable_notification", False)) is silent  # pyright: ignore[reportUnknownMemberType, reportUnknownArgumentType]
+
+
+def check(message: dict[str, object], written_at: float, silent: bool) -> None:
+    """Delivered as check_delivery says, within 60 s of its cause."""
+    check_delivery(message, silent)
     latency = float(message["received_at"]) - written_at  # pyright: ignore[reportArgumentType]
     record_latency(text_of(message).splitlines()[0], latency)
     assert latency < MAX_LATENCY, f"took {latency:.1f} s"
@@ -121,6 +126,39 @@ def query_metrics(promql: str) -> list[dict[str, object]]:
     ]
     assert isinstance(result, list)
     return result  # pyright: ignore[reportUnknownVariableType]
+
+
+def call_victoriametrics(path: str, body: str = "", content_type: str = "text/plain") -> None:
+    """POST `body` (GET if empty) to VictoriaMetrics from inside the network.
+
+    Through the stand-in exporter's Python: Vector's busybox wget can't send
+    a body as large as three days of samples. The content type matters: a
+    form-encoded body is read as form fields, not as samples.
+    """
+    client = (
+        "import sys, urllib.request as r; "
+        "body = sys.stdin.buffer.read() or None; "
+        "r.urlopen(r.Request(sys.argv[1], body, {'Content-Type': sys.argv[2]}), timeout=60)"
+    )
+    url = "http://victoriametrics:8428" + path
+    compose(
+        "exec", "-T", "stand-in-exporter", "python", "-c", client, url, content_type, stdin=body
+    )
+
+
+def import_samples(prometheus_text: str) -> None:
+    """Store samples with their own timestamps, past ones included."""
+    call_victoriametrics("/api/v1/import/prometheus", prometheus_text)
+    # Query results for past time ranges are cached; samples imported into
+    # them stay invisible until the cache is reset.
+    call_victoriametrics("/internal/resetRollupResultCache")
+
+
+def delete_series(selector: str) -> None:
+    form = urllib.parse.urlencode({"match[]": selector})
+    call_victoriametrics(
+        "/api/v1/admin/tsdb/delete_series", form, "application/x-www-form-urlencoded"
+    )
 
 
 def wait_for_metric(promql: str, timeout: float = 90.0) -> list[dict[str, object]]:

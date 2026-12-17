@@ -52,6 +52,7 @@ def test_sudo_command_pages_and_is_escaped(stack: Path):
     )
     message = wait_for("sudo: arthur ran as root")
     check(message, written, silent=False)
+    assert text_of(message).startswith("🔴 <b>PAGE</b> · <b>Sudo Command</b>")
     assert "&lt;b&gt;x&lt;/b&gt;" in text_of(message)
 
 
@@ -63,13 +64,15 @@ def test_sudo_refusal_pages(stack: Path):
             program="sudo",
         )
     )
-    check(wait_for("sudo refused for mallory"), written, silent=False)
+    message = wait_for("sudo refused for mallory")
+    check(message, written, silent=False)
+    assert text_of(message).startswith("🔴 <b>PAGE</b> · <b>Sudo Auth Failure</b>")
 
 
 def test_failed_login_burst_is_counted_not_sent(stack: Path):
     lines = [line(f"Invalid user admin{n} from 198.51.100.66 port {50000 + n}") for n in range(20)]
     append(*lines)
-    # test_e2e_3_quiet.py checks that no burst message was sent.
+    # test_e2e_5_quiet.py checks that no burst message was sent.
     assert wait_for_metric('ssh_failed_login_bursts_total{source="198.51.100.66"}')
 
 

@@ -46,9 +46,11 @@ jobs:
 
   e2e:
     runs-on: ubuntu-latest
-    # The rule tests replay 3 days (about 4 minutes) and the app-outage test
-    # waits for a real 3-minute outage, so this job takes about 15 minutes.
-    timeout-minutes: 30
+    # The rule tests replay 3 days (about 4 minutes), the app-outage test
+    # waits for a real 3-minute outage, the disk test for a 15-minute rule
+    # and the monitoring-outage tests for up to 10 minutes: this job takes
+    # about 35 minutes.
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
