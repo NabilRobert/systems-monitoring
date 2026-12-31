@@ -26,7 +26,26 @@ covered by 94 unit tests and 32 end-to-end tests against the production
 Compose file: every alert has an end-to-end test
 ([tests and measurements](docs/testing.md)).
 
+## What it alerts on
+
+Alertmanager sends every alert to Telegram. A **page** buzzes the phone; a
+**ticket** arrives silently. Each message links its runbook.
+
+| Area | Alerts | From |
+|---|---|---|
+| Security | SSH login, sudo command, sudo refusal, failed-login flood, new listening port | Vector, reading the auth log and the socket table |
+| Apps | App down, prober not running, certificate expiring | blackbox probes |
+| Host | Disk almost full or full, memory low, out-of-memory kill, monitoring pipeline silent | Vector's host metrics |
+| SLOs | Fast burn, slow burn, budget trend | vmalert, over the probe results |
+| Versions | Live version behind, unknown, check not running | Vector's version check against GitHub `main` |
+
+The [runbook index](docs/runbooks/README.md) has every alert with its
+severity.
+
 ## Run it
+
+Needs Python 3.14 or later and [uv](https://docs.astral.sh/uv/); the
+end-to-end tests also need Docker.
 
 ```bash
 uv sync && uv run ruff check . && uv run pyright && uv run pytest
